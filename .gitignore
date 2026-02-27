@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Build artifacts
+build/contracts/*.json
+!build/contracts/AntiCorruptionTracker.json
+!build/contracts/Migrations.json
+
+# Environment variables
+.env
+
+# IDE
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# Temporary files
+*.tmp
+*.temp

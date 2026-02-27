@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Anti-Corruption Tracker | Disaster Relief & Charity Funds</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/web3/1.10.0/web3.min.js"></script>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --blue:#1a73e8;--dark:#1a1f36;--green:#12b76a;--red:#f04438;
+      --yellow:#f79009;--bg:#f5f7ff;--card:#fff;--border:#e2e8f0;
+      --text:#1e293b;--muted:#64748b;
+    }
+    body{font-family:'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+
+    /* HEADER */
+    header{background:var(--dark);color:#fff;padding:0 32px;display:flex;align-items:center;
+      justify-content:space-between;height:64px;position:sticky;top:0;z-index:100;
+      box-shadow:0 2px 12px rgba(0,0,0,.3)}
+    .logo{display:flex;align-items:center;gap:12px;font-size:18px;font-weight:700}
+    .logo span{font-size:26px}
+    .wallet-badge{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.1);
+      border-radius:20px;padding:6px 14px;font-size:13px;cursor:pointer;
+      border:1px solid rgba(255,255,255,.2);transition:background .2s}
+    .wallet-badge:hover{background:rgba(255,255,255,.2)}
+    .dot{width:8px;height:8px;border-radius:50%;background:var(--red)}
+    .connected .dot{background:var(--green)}
+
+    /* TABS */
+    nav{display:flex;gap:4px;background:var(--card);padding:0 32px;
+      border-bottom:1px solid var(--border)}
+    nav button{padding:14px 20px;background:none;border:none;font-size:14px;font-weight:600;
+      color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .2s}
+    nav button.active{color:var(--blue);border-bottom-color:var(--blue)}
+    nav button:hover:not(.active){color:var(--text)}
+
+    /* LAYOUT */
+    main{max-width:1100px;margin:32px auto;padding:0 24px}
+    .tab-content{display:none}
+    .tab-content.active{display:block}
+
+    /* CARD */
+    .card{background:var(--card);border:1px solid var(--border);border-radius:12px;
+      padding:24px;margin-bottom:20px;box-shadow:0 1px 4px rgba(0,0,0,.04)}
+    .card h2{font-size:18px;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+
+    /* FORM */
+    .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    .fg{display:flex;flex-direction:column;gap:6px}
+    .fg.full{grid-column:1/-1}
+    label{font-size:13px;font-weight:600;color:var(--muted)}
+    input,select,textarea{padding:10px 12px;border:1px solid var(--border);border-radius:8px;
+      font-size:14px;color:var(--text);background:var(--bg);transition:border-color .2s;font-family:inherit}
+    input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue);
+      box-shadow:0 0 0 3px rgba(26,115,232,.1)}
+    textarea{resize:vertical;min-height:72px}
+
+    /* BUTTONS */
+    .btn{padding:10px 20px;border-radius:8px;border:none;font-size:14px;font-weight:600;
+      cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;gap:6px}
+    .btn-primary{background:var(--blue);color:#fff}
+    .btn-primary:hover{background:#1557b0}
+    .btn-success{background:var(--green);color:#fff}
+    .btn-success:hover{background:#0e9458}
+    .btn-danger{background:var(--red);color:#fff}
+    .btn-danger:hover{background:#c0392b}
+    .btn-yellow{background:var(--yellow);color:#fff}
+    .btn-yellow:hover{background:#d97706}
+    .btn-outline{background:none;border:1px solid var(--border);color:var(--text)}
+    .btn-outline:hover{background:var(--bg)}
+
+    /* STATS */
+    .stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
+    .stat-card{background:var(--card);border:1px solid var(--border);border-radius:12px;
+      padding:20px;text-align:center}
+    .stat-card .num{font-size:28px;font-weight:800;color:var(--blue)}
+    .stat-card .lbl{font-size:12px;color:var(--muted);margin-top:4px}
+
+    /* CAMPAIGN CARDS */
+    .campaigns-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+    .camp-card{border:1px solid var(--border);border-radius:12px;padding:20px;
+      background:var(--card);transition:box-shadow .2s}
+    .camp-card:hover{box-shadow:0 4px 16px rgba(0,0,0,.08)}
+    .tag{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;
+      font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+    .tag-active{background:#d1fae5;color:#065f46}
+    .tag-released{background:#dbeafe;color:#1e40af}
+    .tag-unverified{background:#fef3c7;color:#92400e}
+    .camp-card h3{font-size:15px;margin-bottom:6px}
+    .camp-card p{font-size:13px;color:var(--muted);margin-bottom:10px}
+    .progress-wrap{background:#e2e8f0;border-radius:99px;height:8px;margin:10px 0}
+    .progress-fill{height:8px;border-radius:99px;background:linear-gradient(90deg,var(--blue),var(--green));transition:width .5s}
+    .progress-label{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+    .camp-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+
+    /* TABLE */
+    .table-wrap{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    th{background:#f1f5f9;padding:10px 14px;text-align:left;font-weight:700;color:var(--muted);
+      font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+    td{padding:11px 14px;border-bottom:1px solid var(--border)}
+    tr:last-child td{border-bottom:none}
+    tr:hover td{background:#f8faff}
+
+    /* ALERTS */
+    .alert{padding:12px 16px;border-radius:8px;font-size:14px;margin-bottom:16px;display:none}
+    .alert.show{display:block}
+    .alert-success{background:#d1fae5;color:#065f46;border:1px solid #6ee7b7}
+    .alert-error{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5}
+
+    /* MISC */
+    .hash{font-family:monospace;font-size:11px;color:var(--muted);word-break:break-all}
+    .empty{text-align:center;padding:40px;color:var(--muted);font-size:14px}
+    .empty .icon{font-size:40px;display:block;margin-bottom:8px}
+    .two-col{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+    @media(max-width:700px){.stats-row{grid-template-columns:1fr 1fr}.form-grid,.two-col{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><span>🔗</span> Anti-Corruption Tracker</div>
+  <div class="wallet-badge" id="walletBadge" onclick="connectWallet()">
+    <div class="dot"></div>
+    <span id="walletText">Connect Wallet</span>
+  </div>
+</header>
+
+<nav>
+  <button class="active" onclick="switchTab('donor',this)">💸 Donate</button>
+  <button onclick="switchTab('audit',this)">🔍 Audit</button>
+  <button onclick="switchTab('admin',this)">🛡️ Admin</button>
+</nav>
+
+<main>
+
+  <!-- ═══════════ DONOR TAB ═══════════ -->
+  <div id="tab-donor" class="tab-content active">
+
+    <div class="stats-row">
+      <div class="stat-card"><div class="num" id="st-total">—</div><div class="lbl">Total Campaigns</div></div>
+      <div class="stat-card"><div class="num" id="st-raised">—</div><div class="lbl">Total Raised (ETH)</div></div>
+      <div class="stat-card"><div class="num" id="st-donations">—</div><div class="lbl">Donations Made</div></div>
+      <div class="stat-card"><div class="num" id="st-balance">—</div><div class="lbl">Contract Balance (ETH)</div></div>
+    </div>
+
+    <div id="alert-donor" class="alert"></div>
+
+    <div id="campaignsGrid" class="campaigns-grid">
+      <div class="empty"><span class="icon">🌐</span>Connect your wallet to see campaigns.</div>
+    </div>
+
+    <!-- Donate form -->
+    <div class="card" id="donateCard" style="display:none">
+      <h2>💸 Make a Donation</h2>
+      <div class="form-grid">
+        <div class="fg">
+          <label>Campaign</label>
+          <select id="donateId"></select>
+        </div>
+        <div class="fg">
+          <label>Amount (ETH)</label>
+          <input type="number" id="donateAmt" placeholder="0.1" step="0.001" min="0.001"/>
+        </div>
+        <div class="fg full">
+          <button class="btn btn-success" onclick="donate()">🤝 Donate Now</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- My donations -->
+    <div class="card" id="myDonCard" style="display:none">
+      <h2>📋 My Donations</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Campaign</th><th>Amount (ETH)</th><th>Refunded?</th><th>Refund</th></tr></thead>
+          <tbody id="myDonBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ═══════════ AUDIT TAB ═══════════ -->
+  <div id="tab-audit" class="tab-content">
+    <div class="card">
+      <h2>🔍 Campaign Audit Trail</h2>
+      <div style="display:flex;gap:12px;margin-bottom:16px">
+        <select id="auditSelect" style="flex:1;padding:10px 12px;border:1px solid var(--border);border-radius:8px">
+          <option value="">— Select a campaign —</option>
+        </select>
+        <button class="btn btn-outline" onclick="loadAudit()">Load Records</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Donor</th><th>Amount (ETH)</th><th>Refunded</th></tr></thead>
+          <tbody id="auditBody"><tr><td colspan="4" class="empty">Select a campaign above.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════ ADMIN TAB ═══════════ -->
+  <div id="tab-admin" class="tab-content">
+    <div id="alert-admin" class="alert"></div>
+
+    <div class="two-col">
+
+      <!-- Create Campaign -->
+      <div class="card">
+        <h2>🆕 Create Campaign</h2>
+        <div class="form-grid" style="grid-template-columns:1fr">
+          <div class="fg"><label>Campaign Name</label>
+            <input type="text" id="newName" placeholder="e.g. Flood Relief 2024"/></div>
+          <div class="fg"><label>NGO Wallet Address</label>
+            <input type="text" id="newNgo" placeholder="0x..."/></div>
+          <div class="fg"><label>Target Amount (ETH)</label>
+            <input type="number" id="newTarget" placeholder="10" step="0.1"/></div>
+          <button class="btn btn-primary" onclick="createCampaign()">🚀 Deploy Campaign</button>
+        </div>
+      </div>
+
+      <!-- Admin Actions -->
+      <div class="card">
+        <h2>⚙️ Campaign Actions</h2>
+        <div class="form-grid" style="grid-template-columns:1fr">
+          <div class="fg"><label>Select Campaign</label>
+            <select id="adminCampId"></select></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-yellow" onclick="verifyCampaign()" style="flex:1">✅ Verify</button>
+            <button class="btn btn-danger"  onclick="releaseFunds()"  style="flex:1">💰 Release Funds</button>
+          </div>
+          <p style="font-size:12px;color:var(--muted)">
+            ⚠️ You must <strong>verify</strong> a campaign before funds can be released to the NGO.
+          </p>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Admin campaign table -->
+    <div class="card">
+      <h2>📊 All Campaigns (Admin View)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ID</th><th>Name</th><th>NGO</th><th>Target</th><th>Raised</th><th>Verified</th><th>Released</th></tr></thead>
+          <tbody id="adminCampBody"><tr><td colspan="7" class="empty">No campaigns yet.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ─────────────────────────────────────────────────
+//  CONFIG — fill in after: truffle migrate --reset
+// ─────────────────────────────────────────────────
+const CONTRACT_ADDRESS = "0x8E7a8d3CAeEbbe9A92faC4db19424218aE6791a3";
+
+const ABI = [
+  {"inputs":[],"stateMutability":"nonpayable","type":"constructor"},
+  {"anonymous":false,"inputs":[{"indexed":false,"name":"id","type":"uint256"},{"indexed":false,"name":"name","type":"string"},{"indexed":false,"name":"ngo","type":"address"}],"name":"CampaignCreated","type":"event"},
+  {"anonymous":false,"inputs":[{"indexed":false,"name":"campaignId","type":"uint256"}],"name":"CampaignVerified","type":"event"},
+  {"anonymous":false,"inputs":[{"indexed":false,"name":"donor","type":"address"},{"indexed":false,"name":"amount","type":"uint256"},{"indexed":false,"name":"campaignId","type":"uint256"}],"name":"Donated","type":"event"},
+  {"anonymous":false,"inputs":[{"indexed":false,"name":"campaignId","type":"uint256"}],"name":"FundsReleased","type":"event"},
+  {"anonymous":false,"inputs":[{"indexed":false,"name":"donor","type":"address"},{"indexed":false,"name":"amount","type":"uint256"}],"name":"Refunded","type":"event"},
+  {"inputs":[],"name":"admin","outputs":[{"name":"","type":"address"}],"stateMutability":"view","type":"function"},
+  {"inputs":[{"name":"","type":"uint256"}],"name":"campaigns","outputs":[{"name":"id","type":"uint256"},{"name":"name","type":"string"},{"name":"ngo","type":"address"},{"name":"targetAmount","type":"uint256"},{"name":"totalDonated","type":"uint256"},{"name":"fundsReleased","type":"bool"},{"name":"verified","type":"bool"}],"stateMutability":"view","type":"function"},
+  {"inputs":[{"name":"_name","type":"string"},{"name":"_ngo","type":"address"},{"name":"_targetAmount","type":"uint256"}],"name":"createCampaign","outputs":[],"stateMutability":"nonpayable","type":"function"},
+  {"inputs":[{"name":"_campaignId","type":"uint256"}],"name":"donate","outputs":[],"stateMutability":"payable","type":"function"},
+  {"inputs":[{"name":"","type":"uint256"}],"name":"donations","outputs":[{"name":"donor","type":"address"},{"name":"amount","type":"uint256"},{"name":"campaignId","type":"uint256"},{"name":"refunded","type":"bool"}],"stateMutability":"view","type":"function"},
+  {"inputs":[],"name":"getCampaignCount","outputs":[{"name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+  {"inputs":[],"name":"getContractBalance","outputs":[{"name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+  {"inputs":[],"name":"getDonationCount","outputs":[{"name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+  {"inputs":[{"name":"_campaignId","type":"uint256"}],"name":"getDonationsForCampaign","outputs":[{"name":"donors","type":"address[]"},{"name":"amounts","type":"uint256[]"},{"name":"refundeds","type":"bool[]"}],"stateMutability":"view","type":"function"},
+  {"inputs":[{"name":"_campaignId","type":"uint256"}],"name":"releaseFunds","outputs":[],"stateMutability":"nonpayable","type":"function"},
+  {"inputs":[{"name":"_donationId","type":"uint256"}],"name":"refund","outputs":[],"stateMutability":"nonpayable","type":"function"},
+  {"inputs":[{"name":"_campaignId","type":"uint256"}],"name":"verifyCampaign","outputs":[],"stateMutability":"nonpayable","type":"function"}
+];
+
+// ─── STATE ───────────────────────────────────────
+let web3, contract, account, allCampaigns = [];
+
+// ─── WALLET ──────────────────────────────────────
+async function connectWallet() {
+  if (!window.ethereum) {
+    showAlert('alert-donor', 'MetaMask not detected! Please install MetaMask extension.', 'error');
+    return;
+  }
+  
+  try {
+    // Request account access from MetaMask
+    const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+    
+    if (!accounts || accounts.length === 0) {
+      showAlert('alert-donor', 'No accounts found. Please unlock MetaMask.', 'error');
+      return;
+    }
+    
+    account = accounts[0];
+    web3 = new Web3(window.ethereum);
+    contract = new web3.eth.Contract(ABI, CONTRACT_ADDRESS);
+    
+    document.getElementById('walletText').textContent = account.slice(0,6)+'...'+account.slice(-4);
+    document.getElementById('walletBadge').classList.add('connected');
+    
+    await loadAll();
+    showAlert('alert-donor', '✅ Wallet connected!', 'success');
+    
+  } catch(e) {
+    console.error('Wallet connection error:', e);
+    if (e.code === 4001) {
+      showAlert('alert-donor', 'Connection rejected. Please approve the connection in MetaMask.', 'error');
+    } else {
+      showAlert('alert-donor', 'Connection failed: ' + (e.message || 'Unknown error'), 'error');
+    }
+  }
+}
+
+// Handle account changes
+if (window.ethereum) {
+  window.ethereum.on('accountsChanged', (accounts) => {
+    if (accounts.length > 0) {
+      account = accounts[0];
+      document.getElementById('walletText').textContent = account.slice(0,6)+'...'+account.slice(-4);
+      loadAll();
+    } else {
+      document.getElementById('walletText').textContent = 'Connect Wallet';
+      document.getElementById('walletBadge').classList.remove('connected');
+    }
+  });
+}
+
+// ─── LOAD ALL DATA ────────────────────────────────
+async function loadAll() {
+  const count = parseInt(await contract.methods.getCampaignCount().call());
+  allCampaigns = [];
+  for (let i = 0; i < count; i++) {
+    const c = await contract.methods.campaigns(i).call();
+    allCampaigns.push({ ...c, id: i });
+  }
+  await renderStats();
+  renderCampaignCards();
+  populateSelects();
+  renderAdminTable();
+  await loadMyDonations();
+  document.getElementById('donateCard').style.display = 'block';
+  document.getElementById('myDonCard').style.display  = 'block';
+}
+
+async function renderStats() {
+  const dCount = parseInt(await contract.methods.getDonationCount().call());
+  const bal    = await contract.methods.getContractBalance().call();
+  let raised   = BigInt(0);
+  allCampaigns.forEach(c => raised += BigInt(c.totalDonated));
+  document.getElementById('st-total').textContent     = allCampaigns.length;
+  document.getElementById('st-raised').textContent    = parseFloat(web3.utils.fromWei(raised.toString(),'ether')).toFixed(3);
+  document.getElementById('st-donations').textContent = dCount;
+  document.getElementById('st-balance').textContent   = parseFloat(web3.utils.fromWei(bal,'ether')).toFixed(3);
+}
+
+function renderCampaignCards() {
+  const grid = document.getElementById('campaignsGrid');
+  if (!allCampaigns.length) {
+    grid.innerHTML = '<div class="empty"><span class="icon">📭</span>No campaigns yet.</div>';
+    return;
+  }
+  grid.innerHTML = allCampaigns.map(c => {
+    const target  = parseFloat(web3.utils.fromWei(c.targetAmount,'ether'));
+    const raised  = parseFloat(web3.utils.fromWei(c.totalDonated,'ether'));
+    const pct     = target > 0 ? Math.min(100,(raised/target*100).toFixed(1)) : 0;
+    let tagClass  = 'tag-active', tagLabel = '🟢 Active';
+    if (c.fundsReleased) { tagClass = 'tag-released'; tagLabel = '✅ Released'; }
+    else if (!c.verified && raised > 0) { tagClass = 'tag-unverified'; tagLabel = '⏳ Awaiting Verify'; }
+    return `
+    <div class="camp-card">
+      <span class="tag ${tagClass}">${tagLabel}</span>
+      <h3>${c.name}</h3>
+      <div class="progress-wrap"><div class="progress-fill" style="width:${pct}%"></div></div>
+      <div class="progress-label"><span>${raised} ETH raised</span><span>${pct}%</span></div>
+      <div class="progress-label" style="margin-top:4px"><span>Target: ${target} ETH</span></div>
+      <p style="margin-top:8px;font-size:11px;" class="hash">NGO: ${c.ngo}</p>
+    </div>`;
+  }).join('');
+}
+
+function populateSelects() {
+  const opts = allCampaigns.map(c => `<option value="${c.id}">${c.id}: ${c.name}</option>`).join('');
+  ['donateId','adminCampId','auditSelect'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = opts || '<option>No campaigns</option>';
+  });
+}
+
+function renderAdminTable() {
+  const tbody = document.getElementById('adminCampBody');
+  if (!allCampaigns.length) {
+    tbody.innerHTML = '<tr><td colspan="7" class="empty">No campaigns yet.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = allCampaigns.map(c => `
+    <tr>
+      <td>${c.id}</td>
+      <td><strong>${c.name}</strong></td>
+      <td class="hash">${c.ngo.slice(0,10)}...</td>
+      <td>${parseFloat(web3.utils.fromWei(c.targetAmount,'ether')).toFixed(2)} ETH</td>
+      <td>${parseFloat(web3.utils.fromWei(c.totalDonated,'ether')).toFixed(4)} ETH</td>
+      <td>${c.verified ? '✅ Yes' : '❌ No'}</td>
+      <td>${c.fundsReleased ? '✅ Yes' : '⏳ No'}</td>
+    </tr>`).join('');
+}
+
+async function loadMyDonations() {
+  const count = parseInt(await contract.methods.getDonationCount().call());
+  const mine  = [];
+  for (let i = 0; i < count; i++) {
+    const d = await contract.methods.donations(i).call();
+    if (d.donor.toLowerCase() === account.toLowerCase()) mine.push({ ...d, id: i });
+  }
+  const tbody = document.getElementById('myDonBody');
+  if (!mine.length) {
+    tbody.innerHTML = '<tr><td colspan="5" class="empty">You have not donated yet.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = mine.map(d => {
+    const camp = allCampaigns[d.campaignId];
+    const canRefund = camp && !camp.verified && !d.refunded;
+    return `<tr>
+      <td>${d.id}</td>
+      <td>${camp ? camp.name : '#'+d.campaignId}</td>
+      <td>${parseFloat(web3.utils.fromWei(d.amount,'ether')).toFixed(4)} ETH</td>
+      <td>${d.refunded ? '✅ Yes' : '—'}</td>
+      <td>${canRefund ? `<button class="btn btn-outline" style="padding:4px 10px;font-size:12px" onclick="refund(${d.id})">↩️ Refund</button>` : '—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ─── ACTIONS ─────────────────────────────────────
+async function donate() {
+  const id  = document.getElementById('donateId').value;
+  const amt = document.getElementById('donateAmt').value;
+  if (!amt || parseFloat(amt) <= 0) return showAlert('alert-donor','Enter a valid amount.','error');
+  try {
+    const wei = web3.utils.toWei(amt,'ether');
+    const tx  = await contract.methods.donate(id).send({ from: account, value: wei });
+    showAlert('alert-donor',`✅ Donated ${amt} ETH! Tx: ${tx.transactionHash.slice(0,20)}...`,'success');
+    await loadAll();
+  } catch(e) { showAlert('alert-donor','❌ '+e.message,'error'); }
+}
+
+async function createCampaign() {
+  const name   = document.getElementById('newName').value;
+  const ngo    = document.getElementById('newNgo').value;
+  const target = document.getElementById('newTarget').value;
+  if (!name||!ngo||!target) return showAlert('alert-admin','All fields are required.','error');
+  try {
+    const wei = web3.utils.toWei(target,'ether');
+    await contract.methods.createCampaign(name, ngo, wei).send({ from: account });
+    showAlert('alert-admin',`✅ Campaign "${name}" created on-chain!`,'success');
+    document.getElementById('newName').value = '';
+    document.getElementById('newNgo').value  = '';
+    document.getElementById('newTarget').value = '';
+    await loadAll();
+  } catch(e) { showAlert('alert-admin','❌ '+e.message,'error'); }
+}
+
+async function verifyCampaign() {
+  const id = document.getElementById('adminCampId').value;
+  try {
+    await contract.methods.verifyCampaign(id).send({ from: account });
+    showAlert('alert-admin',`✅ Campaign #${id} verified on-chain.`,'success');
+    await loadAll();
+  } catch(e) { showAlert('alert-admin','❌ '+e.message,'error'); }
+}
+
+async function releaseFunds() {
+  const id = document.getElementById('adminCampId').value;
+  if (!confirm(`Release all funds for Campaign #${id} to NGO? This is irreversible.`)) return;
+  try {
+    await contract.methods.releaseFunds(id).send({ from: account });
+    showAlert('alert-admin',`✅ Funds for Campaign #${id} released to NGO on-chain!`,'success');
+    await loadAll();
+  } catch(e) { showAlert('alert-admin','❌ '+e.message,'error'); }
+}
+
+async function refund(donationId) {
+  try {
+    await contract.methods.refund(donationId).send({ from: account });
+    showAlert('alert-donor',`✅ Refund processed for Donation #${donationId}.`,'success');
+    await loadAll();
+  } catch(e) { showAlert('alert-donor','❌ '+e.message,'error'); }
+}
+
+async function loadAudit() {
+  const id = document.getElementById('auditSelect').value;
+  if (!id) return;
+  try {
+    const result = await contract.methods.getDonationsForCampaign(id).call();
+    const tbody  = document.getElementById('auditBody');
+    if (!result.donors.length) {
+      tbody.innerHTML = '<tr><td colspan="4" class="empty">No donations for this campaign.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = result.donors.map((donor, i) => `
+      <tr>
+        <td>${i+1}</td>
+        <td class="hash">${donor}</td>
+        <td>${parseFloat(web3.utils.fromWei(result.amounts[i],'ether')).toFixed(4)} ETH</td>
+        <td>${result.refundeds[i] ? '✅ Yes' : 'No'}</td>
+      </tr>`).join('');
+  } catch(e) { showAlert('alert-donor','❌ '+e.message,'error'); }
+}
+
+// ─── HELPERS ─────────────────────────────────────
+function showAlert(id, msg, type) {
+  const el = document.getElementById(id);
+  el.className = `alert alert-${type} show`;
+  el.textContent = msg;
+  setTimeout(()=>el.classList.remove('show'), 6000);
+}
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  btn.classList.add('active');
+}
+
+window.addEventListener('load', async () => {
+  if (window.ethereum) {
+    try {
+      // Check if already connected (eth_accounts doesn't prompt user)
+      const accounts = await window.ethereum.request({ method: 'eth_accounts' });
+      if (accounts.length > 0) {
+        console.log('MetaMask already connected:', accounts[0]);
+        await connectWallet();
+      } else {
+        console.log('MetaMask available but not connected. Click Connect Wallet.');
+      }
+    } catch(e) {
+      console.error('Error checking MetaMask:', e);
+    }
+  } else {
+    console.log('MetaMask not detected');
+  }
+});
+</script>
+</body>
+</html>
